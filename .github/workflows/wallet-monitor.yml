@@ -1,4 +1,4 @@
-name: Monitor ZEC Vault + Swap Events
+name: NUMMUS VaultDAO monitor
 
 on:
   schedule:
@@ -51,3 +51,30 @@ jobs:
             --method POST \
             repos/Happydao/nummus-nav-dashboard/actions/workflows/deploy-pages.yml/dispatches \
             -f ref=main
+
+  loyalty:
+    name: Trigger Loyalty updates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      GH_TOKEN: ${{ secrets.LOYALTY_DISPATCH_TOKEN }}
+    steps:
+      - name: Check dispatch credential
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Configure LOYALTY_DISPATCH_TOKEN in Nummus.VaultDAO repository secrets."
+            exit 1
+          fi
+      - name: Trigger wallet registration sync
+        run: |
+          gh api --method POST \
+            repos/Happydao/nummus-loyalty-dashboard/actions/workflows/sync-registrations.yml/dispatches \
+            -f ref=main
+      - name: Trigger daily report with missing-day recovery
+        if: ${{ !cancelled() && env.GH_TOKEN != '' }}
+        run: |
+          gh api --method POST \
+            repos/Happydao/nummus-loyalty-dashboard/actions/workflows/daily-update.yml/dispatches \
+            -f ref=main \
+            -F inputs[recover_missing_days]=true
