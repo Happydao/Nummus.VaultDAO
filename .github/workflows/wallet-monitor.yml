@@ -66,13 +66,7 @@ jobs:
             echo "::error::Configure LOYALTY_DISPATCH_TOKEN in Nummus.VaultDAO repository secrets."
             exit 1
           fi
-      - name: Trigger wallet registration sync
-        run: |
-          gh api --method POST \
-            repos/Happydao/nummus-loyalty-dashboard/actions/workflows/sync-registrations.yml/dispatches \
-            -f ref=main
-      - name: Trigger daily report with missing-day recovery
-        if: ${{ !cancelled() && env.GH_TOKEN != '' }}
+      - name: Trigger ordered Loyalty cycle
         run: |
           gh api --method POST \
             repos/Happydao/nummus-loyalty-dashboard/actions/workflows/daily-update.yml/dispatches \
