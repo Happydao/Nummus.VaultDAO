@@ -680,7 +680,7 @@
 
         <div class="balances">
           <div class="kv">
-            <div class="k">ZEC value in vault (USD, DEX Screener)</div>
+            <div class="k" id="vault-value-label">ZEC value in vault (USD)</div>
             <div class="v" id="vault-total-value">—</div>
           </div>
           <div class="line" id="vault-balance"></div>
@@ -731,6 +731,8 @@
       const p = await res.json();
       requireZec(p);
 
+      const source = p.price_source === 'coingecko' ? 'CoinGecko reference' : 'DEX Screener';
+      document.getElementById('vault-value-label').textContent = `ZEC value in vault (USD, ${source})`;
       document.getElementById('zec-price').textContent   = fmtPrice(p.zec_price_usd);
       document.getElementById('nummus-price').textContent = fmtPrice(p.nummus_price_usd);
       const vaultZecUsd = Number(p.vault_zec_usd_value) || 0;

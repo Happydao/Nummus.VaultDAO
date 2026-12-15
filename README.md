@@ -10,7 +10,7 @@ Tracks Zcash (ZEC) accumulation and swap-related transfers on Solana from Novemb
 
 Shows ZEC balances, USD values and the latest 30 transactions involving the selected mint per wallet. Multiple transfers in a transaction are summed to the wallet's net flow. The transaction list can include ZEC transfers made during the transition; resuming observations on November 22 does not change their on-chain timestamps.
 
-The hourly GitHub workflow runs `scripts/monitor.sh` using the existing `HELIUS_API_KEY` secret. A push changing the monitor script or workflow also starts a collection; manual runs are available. ZEC is priced using the highest-liquidity DEX Screener pool with this exact Solana base mint. NUMMUS uses CoinGecko. Failed balance, transaction or price requests leave the published snapshot unchanged.
+The hourly GitHub workflow runs `scripts/monitor.sh` using the existing `HELIUS_API_KEY` secret. A push changing the monitor script or workflow also starts a collection; manual runs are available. ZEC is priced using the highest-liquidity DEX Screener pool with this exact Solana base mint, checked against CoinGecko's native Zcash USD reference. If the DEX price differs by more than 20% in either direction, the collector uses the CoinGecko reference and the dashboard labels that source. This fallback is a reference valuation of the wrapped balance, not an executable Solana pool quote. `zec_dex_price_usd` and `zec_reference_price_usd` retain both observations for diagnosis; `price_source` identifies the price used. NUMMUS uses CoinGecko. Failed balance, transaction or price requests (including a missing or invalid Zcash reference) leave the published snapshot unchanged.
 
 ## Frozen history
 

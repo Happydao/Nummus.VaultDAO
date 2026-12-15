@@ -107,9 +107,21 @@ PRICE_ZEC=$(curl -fsS --retry 3 --retry-delay 2 --max-time 60 \
   "https://api.dexscreener.com/tokens/v1/solana/$MINT_ZEC" \
   | jq -er --arg m "$MINT_ZEC" '[.[] | select(.chainId == "solana" and .baseToken.address == $m) | select((.priceUsd | tonumber? // 0) > 0)] | sort_by(.liquidity.usd // 0) | last | .priceUsd | tonumber | select(. > 0)')
 
-PRICE_NUMMUS=$(curl -fsS --retry 3 --retry-delay 2 --max-time 60 \
-  "https://api.coingecko.com/api/v3/simple/price?ids=nummus-aeternitas&vs_currencies=usd" \
-  | jq -er '."nummus-aeternitas".usd | numbers | select(. > 0)')
+COINGECKO_PRICES=$(curl -fsS --retry 3 --retry-delay 2 --max-time 60 \
+  "https://api.coingecko.com/api/v3/simple/price?ids=nummus-aeternitas,zcash&vs_currencies=usd")
+PRICE_NUMMUS=$(jq -er '."nummus-aeternitas".usd | numbers | select(isfinite and . > 0)' <<<"$COINGECKO_PRICES")
+REFERENCE_ZEC=$(jq -er '.zcash.usd | numbers | select(isfinite and . > 0)' <<<"$COINGECKO_PRICES")
+
+# A pool can report a positive but wildly incorrect USD conversion. Compare
+# against native Zcash before using it to value the wrapped Solana balance.
+DEX_PRICE_ZEC=$PRICE_ZEC
+PRICE_SOURCE="dexscreener"
+if ! jq -en --argjson dex "$PRICE_ZEC" --argjson reference "$REFERENCE_ZEC" \
+  '$dex | isfinite and (. >= $reference * 0.8 and . <= $reference * 1.2)' >/dev/null; then
+  echo "ZEC DEX price $PRICE_ZEC differs from CoinGecko $REFERENCE_ZEC by more than 20%; using CoinGecko reference" >&2
+  PRICE_ZEC=$REFERENCE_ZEC
+  PRICE_SOURCE="coingecko"
+fi
 
 # ------------ VALORI USD ------------
 VALUE_W1=$(jq -nr --argjson b "$ZEC_BAL_W1" --argjson p "$PRICE_ZEC" '$b * $p * 100 | round / 100')
@@ -149,8 +161,13 @@ jq -n \
   --arg w2_val "$VALUE_W2" \
   --arg time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --arg mint "$MINT_ZEC" \
+  --arg source "$PRICE_SOURCE" \
+  --argjson reference "$REFERENCE_ZEC" \
+  --argjson dex_price "$DEX_PRICE_ZEC" \
   '{
-    asset: "ZEC", mint: $mint, price_source: "dexscreener",
+    asset: "ZEC", mint: $mint, price_source: $source,
+    zec_reference_price_usd: $reference,
+    zec_dex_price_usd: $dex_price,
     zec_price_usd: ($price | tonumber),
     nummus_price_usd: ($nummus | tonumber),
     wallet_1: {

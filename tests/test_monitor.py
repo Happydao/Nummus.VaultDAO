@@ -22,8 +22,11 @@ elif '/transactions?' in url:
  {'signature':'self','timestamp':1795305601,'tokenTransfers':[{'mint':m,'toUserAccount':w,'fromUserAccount':w,'tokenAmount':8}]}]))
 elif 'dexscreener' in url:
  if mode=='price': print('[]'); sys.exit()
- print(json.dumps([{'chainId':'solana','baseToken':{'address':'wrong'},'priceUsd':'999','liquidity':{'usd':999999}}, {'chainId':'solana','baseToken':{'address':'A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS'},'priceUsd':'100','liquidity':{'usd':1000}}]))
-else: print('{"nummus-aeternitas":{"usd":0.01}}')
+ price={'outlier':'7784256.31','underpriced':'0.01','upper_boundary':'120','lower_boundary':'80'}.get(mode,'100')
+ print(json.dumps([{'chainId':'solana','baseToken':{'address':'wrong'},'priceUsd':'999','liquidity':{'usd':999999}}, {'chainId':'solana','baseToken':{'address':'A7bdiYdS5GjqGFtxf17ppRHtDKPkkRqbKtR27dxvQXaS'},'priceUsd':price,'liquidity':{'usd':1000}}]))
+else:
+ reference={'reference_missing':None,'reference_zero':0,'reference_string':'100','reference_negative':-100}.get(mode,100)
+ print(json.dumps({'nummus-aeternitas':{'usd':0.01},'zcash':{'usd':reference}}))
 '''
 
 class MonitorTests(unittest.TestCase):
@@ -43,8 +46,28 @@ class MonitorTests(unittest.TestCase):
   self.assertEqual(s['wallet_1']['last_zec_transfers'][0]['amount'],'+2')
   self.assertEqual(len(s['wallet_1']['last_zec_transfers']),1)
   self.assertEqual(d['prices.json']['vault_zec_usd_value'],250)
+  self.assertEqual(d['prices.json']['price_source'],'dexscreener')
+ def test_outliers_use_reference_for_both_wallets(self):
+  for mode in ('outlier','underpriced'):
+   with self.subTest(mode=mode):
+    r,d=self.run_monitor(mode); self.assertEqual(r.returncode,0,r.stderr)
+    p=d['prices.json']; self.assertEqual(p['zec_price_usd'],100)
+    self.assertEqual(p['price_source'],'coingecko')
+    self.assertEqual(p['zec_reference_price_usd'],100)
+    self.assertNotEqual(p['zec_dex_price_usd'],100)
+    self.assertIn('more than 20%',r.stderr)
+    for wallet in ('wallet_1','wallet_2'):
+     self.assertEqual(p[wallet]['zec_usd_value'],250)
+    for wallet in ('wallet_1','vault_wallet_2'):
+     self.assertEqual(d['status.json'][wallet]['zec_usd_value'],250)
+ def test_prices_at_tolerance_boundaries_keep_dex(self):
+  for mode,price in (('upper_boundary',120),('lower_boundary',80)):
+   with self.subTest(mode=mode):
+    r,d=self.run_monitor(mode); self.assertEqual(r.returncode,0,r.stderr)
+    self.assertEqual(d['prices.json']['price_source'],'dexscreener')
+    self.assertEqual(d['prices.json']['zec_price_usd'],price)
  def test_failures_preserve_published_data(self):
-  for mode in ('balance','transactions','price'):
+  for mode in ('balance','transactions','price','reference_missing','reference_zero','reference_string','reference_negative'):
    with self.subTest(mode=mode):
     r,d=self.run_monitor(mode); self.assertNotEqual(r.returncode,0)
     self.assertTrue(all(x=={'original':True} for x in d.values()))
